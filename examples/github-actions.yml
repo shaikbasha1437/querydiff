@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - run: pip install "querydiff @ git+https://github.com/shaikbasha1437/querydiff.git"
+      - run: pip install querydiff
       - name: Build the baseline and candidate databases
         run: |
           git show origin/${{ github.base_ref }}:migrations/schema.sql | sqlite3 baseline.db

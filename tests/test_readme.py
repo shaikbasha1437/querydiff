@@ -22,7 +22,11 @@ def test_readme_sample_output_is_current(tmp_path, monkeypatch, capsys):
     assert block.group(1) == out
 
 
-def test_readme_has_no_pypi_install_yet():
+def test_readme_has_pypi_install_and_badge():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "pip install git+https://github.com/shaikbasha1437/querydiff.git" in readme
-    assert "pip install querydiff\n" not in readme
+    assert "pip install querydiff\n" in readme
+    assert (
+        "[![PyPI](https://img.shields.io/pypi/v/querydiff)](https://pypi.org/project/querydiff/)"
+        in readme
+    )

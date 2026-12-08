@@ -1,5 +1,6 @@
 # querydiff
 
+[![PyPI](https://img.shields.io/pypi/v/querydiff)](https://pypi.org/project/querydiff/)
 [![CI](https://github.com/shaikbasha1437/querydiff/actions/workflows/ci.yml/badge.svg)](https://github.com/shaikbasha1437/querydiff/actions/workflows/ci.yml)
 
 A SQL query regression tester. Run the same queries against a baseline and a candidate database, for example before and after a migration, a dbt model change or an ETL refactor, and get a report of what changed: row counts, added and removed rows, changed values per key and column, and schema changes. Numbers can be compared with a tolerance, rows can be matched by key, by position or as an order-insensitive multiset, and the run exits non-zero when it finds a regression, so CI can fail on it.
@@ -13,14 +14,20 @@ Reports come as a terminal summary, JSON, JUnit XML (for CI test views), Markdow
 Python 3.9 or newer. SQLite works out of the box (standard library); the only dependency is PyYAML.
 
 ```sh
-pip install git+https://github.com/shaikbasha1437/querydiff.git
+pip install querydiff
 ```
 
 Optional extras:
 
 ```sh
-pip install "querydiff[sqlalchemy] @ git+https://github.com/shaikbasha1437/querydiff.git"  # any SQLAlchemy URL (add the driver, e.g. psycopg)
-pip install "querydiff[duckdb] @ git+https://github.com/shaikbasha1437/querydiff.git"      # DuckDB files
+pip install "querydiff[sqlalchemy]"  # any SQLAlchemy URL (add the driver, e.g. psycopg)
+pip install "querydiff[duckdb]"      # DuckDB files
+```
+
+To install from the repository instead:
+
+```sh
+pip install git+https://github.com/shaikbasha1437/querydiff.git
 ```
 
 From a checkout, `pip install -e ".[test]"` installs everything the project's own tests use.
