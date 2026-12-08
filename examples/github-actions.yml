@@ -1,0 +1,29 @@
+# Example workflow: compare a migration's result tables before and after, fail the job on
+# regressions and publish the JUnit report. Adjust the two database steps to your project.
+name: SQL regression check
+
+on: pull_request
+
+jobs:
+  querydiff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install "querydiff @ git+https://github.com/shaikbasha1437/querydiff.git"
+      - name: Build the baseline and candidate databases
+        run: |
+          git show origin/${{ github.base_ref }}:migrations/schema.sql | sqlite3 baseline.db
+          sqlite3 candidate.db < migrations/schema.sql
+      - name: Compare
+        run: querydiff run checks/suite.yaml -b baseline.db -c candidate.db --junit querydiff.xml --markdown querydiff.md
+      - name: Add the report to the job summary
+        if: always()
+        run: cat querydiff.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: querydiff-report
+          path: querydiff.*

@@ -1,0 +1,86 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "querydiff"
+version = "0.1.0"
+description = "SQL query regression tester: run the same queries on a baseline and a candidate database and report changed rows, values and schema."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Basha Shaik" }]
+keywords = [
+  "sql",
+  "regression-testing",
+  "data-testing",
+  "data-quality",
+  "database-migration",
+  "dbt",
+  "etl",
+  "sqlite",
+  "junit",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Database",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+  "Typing :: Typed",
+]
+dependencies = [
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+sqlalchemy = ["sqlalchemy>=1.4"]
+duckdb = ["duckdb>=0.9"]
+test = ["pytest>=7", "pytest-cov>=4", "ruff>=0.6", "sqlalchemy>=1.4", "duckdb>=0.9"]
+
+[project.urls]
+Homepage = "https://github.com/shaikbasha1437/querydiff"
+Source = "https://github.com/shaikbasha1437/querydiff"
+Issues = "https://github.com/shaikbasha1437/querydiff/issues"
+Changelog = "https://github.com/shaikbasha1437/querydiff/blob/main/CHANGELOG.md"
+Demo = "https://shaikbasha1437.github.io/querydiff/"
+
+[project.scripts]
+querydiff = "querydiff.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/querydiff"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/querydiff", "tests", "examples", "scripts", "README.md", "CHANGELOG.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.coverage.run]
+source = ["querydiff"]
+branch = true
+omit = ["*/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true

@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python-version: "3.9", os: ubuntu-24.04 }
+          - { python-version: "3.11", os: ubuntu-latest }
+          - { python-version: "3.13", os: ubuntu-latest }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install the package with test extras
+        run: python -m pip install -e ".[test]"
+      - name: Lint
+        run: |
+          ruff check src tests scripts
+          ruff format --check src tests scripts
+      - name: Tests, demo parity and hygiene
+        run: python -m pytest --cov --cov-report=term-missing
+      - name: The bundled sample finds its planted regressions
+        working-directory: ${{ runner.temp }}
+        run: |
+          querydiff sample -o sample
+          status=0
+          querydiff run sample/suite.yaml --junit junit.xml --json report.json > out.txt || status=$?
+          cat out.txt
+          test "$status" -eq 1
+          grep -q "FAIL: 8 queries, 2 passed, 6 failed, 0 errors" out.txt
+          python -c "import xml.etree.ElementTree as E; r=E.parse('junit.xml').getroot(); assert r.get('failures')=='6', r.attrib"
+          querydiff run sample/suite.yaml --only rpt_product_catalog --only revenue_by_category
+          querydiff run sample/suite.yaml --fail-on never --summary-only
+      - name: Build and check the distribution
+        if: matrix.python-version == '3.13'
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+
+  pages-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Demo page has no forbidden wording
+        run: |
+          python - <<'PY'
+          import re, sys
+          from pathlib import Path
+          root = Path("docs")
+          patterns = [
+              r"\bF" + r"-1\b", r"\bO" + r"-1\b", r"(?i)\bim" + r"migr" + r"ation\b",
+              r"(?i)project\s+\d+\s+of\s+\d+",
+          ]
+          fails = []
+          for path in root.rglob("*"):
+              if not path.is_file():
+                  continue
+              try:
+                  text = path.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              for pat in patterns:
+                  for m in re.finditer(pat, text):
+                      fails.append(f"{path}:{text[:m.start()].count(chr(10))+1}: {m.group(0)}")
+          print(f"fail {len(fails)}")
+          if fails:
+              print("\n".join(fails))
+              sys.exit(1)
+          PY

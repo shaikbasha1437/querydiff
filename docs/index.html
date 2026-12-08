@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>querydiff: SQL query regression tester</title>
+  <meta name="description" content="Run the same SQL queries against a baseline and a candidate SQLite database and see changed rows, values and columns. Everything runs in your browser.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div>
+        <h1>querydiff</h1>
+        <p class="tag">Run the same SQL on two databases and see exactly what changed</p>
+        <p class="lead">
+          Compare a baseline and a candidate database, for example before and after a migration,
+          a dbt model change or an ETL refactor. querydiff reports row count changes, added and
+          removed rows, changed values per key and column changes, with numeric tolerance and
+          order-insensitive matching. <strong>This page runs SQLite compiled to WebAssembly in your
+          browser. Your databases and queries are never uploaded and nothing is sent anywhere.</strong>
+        </p>
+      </div>
+      <nav class="links" aria-label="Project links">
+        <a href="https://github.com/shaikbasha1437/querydiff">GitHub</a>
+        <a href="https://github.com/shaikbasha1437/querydiff#quick-start">Quick start</a>
+        <a href="https://github.com/shaikbasha1437/querydiff#suite-format">Suite format</a>
+      </nav>
+    </header>
+
+    <section class="panel" aria-labelledby="db-heading">
+      <h2 id="db-heading">1. Two databases</h2>
+      <p class="hint top">Each side is a SQL script that builds an in-memory SQLite database, or a <code>.db</code> file you open from your computer.
+        The sample is a small made-up shop: both sides hold the same tables and differ only in their views, which are at the end of each script.</p>
+      <div class="two">
+        <div class="side" data-side="baseline">
+          <div class="side-head">
+            <h3>Baseline</h3>
+            <label class="button ghost small" for="file-baseline">Open a .db file…</label>
+            <input id="file-baseline" type="file" accept=".db,.sqlite,.sqlite3,application/x-sqlite3,application/vnd.sqlite3" hidden>
+          </div>
+          <p class="file-note" id="note-baseline" hidden></p>
+          <label class="sr-only" for="sql-baseline">Baseline SQL script</label>
+          <textarea id="sql-baseline" spellcheck="false"></textarea>
+        </div>
+        <div class="side" data-side="candidate">
+          <div class="side-head">
+            <h3>Candidate</h3>
+            <label class="button ghost small" for="file-candidate">Open a .db file…</label>
+            <input id="file-candidate" type="file" accept=".db,.sqlite,.sqlite3,application/x-sqlite3,application/vnd.sqlite3" hidden>
+          </div>
+          <p class="file-note" id="note-candidate" hidden></p>
+          <label class="sr-only" for="sql-candidate">Candidate SQL script</label>
+          <textarea id="sql-candidate" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="ghost" id="load-sample">Load the sample</button>
+        <button type="button" class="ghost" id="clear-all">Clear</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="suite-heading">
+      <h2 id="suite-heading">2. The queries to compare</h2>
+      <div class="suite-grid">
+        <div>
+          <label class="field" for="suite">Suite (YAML), the same format as <code>querydiff run suite.yaml</code></label>
+          <textarea id="suite" spellcheck="false" class="tall"></textarea>
+        </div>
+        <aside class="help">
+          <h3>Per query</h3>
+          <dl>
+            <dt><code>key</code></dt><dd>Column or list of columns that identify a row. Rows are matched by key and each column is compared.</dd>
+            <dt><code>ordered</code></dt><dd><code>true</code> compares rows by position. Without a key or <code>ordered</code>, rows are compared as a multiset, so order does not matter.</dd>
+            <dt><code>tolerance</code></dt><dd>Absolute tolerance for numbers, or a map such as <code>{revenue: 0.01}</code>. <code>rel_tolerance</code> is relative.</dd>
+            <dt><code>ignore</code></dt><dd>Columns to leave out, such as timestamps.</dd>
+            <dt><code>allow</code></dt><dd>Differences you expect: <code>schema</code>, <code>row_count</code>, <code>added_rows</code>, <code>removed_rows</code>, <code>changed_values</code>.</dd>
+            <dt><code>baseline_sql</code> / <code>candidate_sql</code></dt><dd>Different SQL per side, for a renamed table.</dd>
+          </dl>
+        </aside>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="run">Compare</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="results" hidden>
+      <div class="panel">
+        <h2>3. Result <span id="overall" class="badge"></span></h2>
+        <div id="summary" class="cards"></div>
+        <div class="tabs" role="tablist" aria-label="Report views">
+          <button type="button" role="tab" id="tab-table" aria-selected="true" aria-controls="pane-table">Queries</button>
+          <button type="button" role="tab" id="tab-text" aria-selected="false" aria-controls="pane-text">Text</button>
+          <button type="button" role="tab" id="tab-markdown" aria-selected="false" aria-controls="pane-markdown">Markdown</button>
+          <button type="button" role="tab" id="tab-junit" aria-selected="false" aria-controls="pane-junit">JUnit XML</button>
+          <button type="button" role="tab" id="tab-json" aria-selected="false" aria-controls="pane-json">JSON</button>
+        </div>
+        <div id="pane-table" role="tabpanel" aria-labelledby="tab-table">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Status</th><th>Query</th><th>Compared by</th><th>Result</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <p class="hint">Select a failed query to see its example rows.</p>
+        </div>
+        <div id="pane-text" role="tabpanel" aria-labelledby="tab-text" hidden><pre id="out-text" tabindex="0"></pre></div>
+        <div id="pane-markdown" role="tabpanel" aria-labelledby="tab-markdown" hidden><pre id="out-markdown" tabindex="0"></pre></div>
+        <div id="pane-junit" role="tabpanel" aria-labelledby="tab-junit" hidden><pre id="out-junit" tabindex="0"></pre></div>
+        <div id="pane-json" role="tabpanel" aria-labelledby="tab-json" hidden><pre id="out-json" tabindex="0"></pre></div>
+        <div class="actions">
+          <button type="button" class="ghost" data-download="json">Download JSON</button>
+          <button type="button" class="ghost" data-download="junit">Download JUnit XML</button>
+          <button type="button" class="ghost" data-download="markdown">Download Markdown</button>
+          <button type="button" class="ghost" data-download="html">Download HTML report</button>
+        </div>
+        <p class="hint">These are the same bytes the command line writes for the same databases and suite.</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="planted-heading">
+      <h2 id="planted-heading">What the sample plants</h2>
+      <p class="hint top">The candidate views carry five regressions and two harmless changes. A good run flags the five and passes the two.</p>
+      <ol class="planted">
+        <li><code>fct_orders</code> joins customers with <code>INNER JOIN</code> instead of <code>LEFT JOIN</code>, so orders whose customer row is missing disappear.</li>
+        <li><code>revenue_monthly</code> filters <code>status &lt;&gt; 'pending'</code> instead of <code>status = 'completed'</code>, so cancelled orders count as revenue.</li>
+        <li><code>dim_customers</code> turns a NULL region into <code>'Unknown'</code>.</li>
+        <li><code>dim_products</code> renames <code>category</code> to <code>category_name</code>.</li>
+        <li><code>fct_order_lines</code> is rebuilt from two overlapping ranges, so the lines of one order appear twice.</li>
+      </ol>
+      <p class="hint">Harmless: <code>revenue_by_category</code> sums in a different order (floating-point noise far below its 0.01 tolerance), and <code>rpt_product_catalog</code> returns rows in another order.</p>
+      <p class="hint">Run it locally with <code>querydiff sample --run</code>.</p>
+    </section>
+
+    <footer class="foot">
+      <p>querydiff <span id="version"></span> · MIT licensed · <a href="https://github.com/shaikbasha1437/querydiff">source</a> ·
+        uses <a href="https://github.com/sql-js/sql.js">sql.js</a> and <a href="https://github.com/nodeca/js-yaml">js-yaml</a> (MIT, bundled in <code>vendor/</code>)</p>
+    </footer>
+  </div>
+  <script src="vendor/sql-wasm.js"></script>
+  <script src="vendor/js-yaml.min.js"></script>
+  <script src="data.js"></script>
+  <script src="querydiff.js"></script>
+  <script src="demo.js"></script>
+</body>
+</html>
